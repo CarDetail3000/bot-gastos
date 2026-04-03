@@ -34,7 +34,7 @@ def get_sheets_client():
 
 def transcribir_y_extraer(audio_path: str) -> dict:
     """Usa Gemini para transcribir el audio y extraer los campos."""
-    model = genai.GenerativeModel("gemini-1.5-flash")
+  model = genai.GenerativeModel("gemini-2.0-flash")
 
     with open(audio_path, "rb") as f:
         audio_data = f.read()
