@@ -68,7 +68,7 @@ def agregar_a_sheets(datos: dict, fecha: str):
     logger.info("Conectando a Google Sheets...")
     client = get_sheets_client()
     logger.info("Abriendo planilla...")
-    sheet = client.open_by_key(GOOGLE_SHEET_ID).sheet1
+    sheet = client.open("Gastos").sheet1
     logger.info("Verificando encabezados...")
 
     if sheet.cell(1, 1).value is None:
