@@ -9,17 +9,14 @@ import gspread
 import json
 from groq import Groq
 
-# Logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Variables de entorno
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 GOOGLE_SHEET_ID = os.environ.get("GOOGLE_SHEET_ID")
 GOOGLE_CREDENTIALS_JSON = os.environ.get("GOOGLE_CREDENTIALS_JSON")
 
-# Cliente Groq
 groq_client = Groq(api_key=GROQ_API_KEY)
 
 def get_sheets_client():
@@ -64,21 +61,28 @@ Si no podés identificar algún campo, usá null."""
     )
     raw = respuesta.choices[0].message.content.strip()
     raw = raw.replace("```json", "").replace("```", "").strip()
+    logger.info(f"JSON extraído: {raw}")
     return json.loads(raw)
 
 def agregar_a_sheets(datos: dict, fecha: str):
+    logger.info("Conectando a Google Sheets...")
     client = get_sheets_client()
+    logger.info("Abriendo planilla...")
     sheet = client.open_by_key(GOOGLE_SHEET_ID).sheet1
+    logger.info("Verificando encabezados...")
 
-    if sheet.row_count == 0 or sheet.cell(1, 1).value is None:
+    if sheet.cell(1, 1).value is None:
         sheet.append_row(["Fecha", "Detalle", "Monto", "Medio de Pago"])
 
-    sheet.append_row([
+    fila = [
         fecha,
         datos.get("detalle", ""),
         datos.get("monto", ""),
         datos.get("medio_de_pago", "")
-    ])
+    ]
+    logger.info(f"Agregando fila: {fila}")
+    sheet.append_row(fila)
+    logger.info("Fila agregada correctamente")
 
 async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.message
@@ -108,7 +112,7 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         datos = extraer_campos(texto)
 
         if not datos.get("detalle") and not datos.get("monto"):
-            await message.reply_text("❌ No pude identificar los datos. Intentá mencionar el detalle, monto y medio de pago.")
+            await message.reply_text("❌ No pude identificar los datos. Mencioná detalle, monto y medio de pago.")
             return
 
         agregar_a_sheets(datos, fecha)
@@ -123,13 +127,12 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         await message.reply_text(respuesta, parse_mode="Markdown")
 
-    except json.JSONDecodeError:
-        await message.reply_text("❌ No pude interpretar los datos. Intentá hablar más claro.")
     except Exception as e:
-        logger.error(f"Error: {e}")
-        await message.reply_text(f"❌ Ocurrió un error: {str(e)}")
+        logger.error(f"Error detallado: {type(e).__name__}: {e}")
+        await message.reply_text(f"❌ Ocurrió un error: {type(e).__name__}: {str(e)}")
     finally:
-        os.unlink(tmp_path)
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
