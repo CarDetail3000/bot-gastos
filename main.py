@@ -24,7 +24,6 @@ GOOGLE_CREDENTIALS_JSON = os.environ.get("GOOGLE_CREDENTIALS_JSON")
 genai.configure(api_key=GEMINI_API_KEY)
 
 def get_sheets_client():
-    """Conectar con Google Sheets usando las credenciales."""
     creds_dict = json.loads(GOOGLE_CREDENTIALS_JSON)
     creds = Credentials.from_service_account_info(
         creds_dict,
@@ -33,7 +32,6 @@ def get_sheets_client():
     return gspread.authorize(creds)
 
 def transcribir_y_extraer(audio_path: str) -> dict:
-    """Usa Gemini para transcribir el audio y extraer los campos."""
     model = genai.GenerativeModel("gemini-2.0-flash")
 
     with open(audio_path, "rb") as f:
@@ -58,16 +56,13 @@ El medio de pago normalizalo a: efectivo, débito, crédito, transferencia, o el
     ])
 
     raw = response.text.strip()
-    # Limpiar por si Gemini agrega backticks igual
     raw = raw.replace("```json", "").replace("```", "").strip()
     return json.loads(raw)
 
 def agregar_a_sheets(datos: dict, fecha: str):
-    """Agrega una fila nueva a Google Sheets."""
     client = get_sheets_client()
     sheet = client.open_by_key(GOOGLE_SHEET_ID).sheet1
 
-    # Si la hoja está vacía, agregar encabezados
     if sheet.row_count == 0 or sheet.cell(1, 1).value is None:
         sheet.append_row(["Fecha", "Detalle", "Monto", "Medio de Pago"])
 
@@ -79,13 +74,11 @@ def agregar_a_sheets(datos: dict, fecha: str):
     ])
 
 async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Maneja mensajes de audio/voz."""
     message = update.message
     fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     await message.reply_text("🎙️ Recibí tu audio, procesando...")
 
-    # Obtener el archivo de audio
     if message.voice:
         file = await message.voice.get_file()
         ext = "ogg"
@@ -96,25 +89,20 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await message.reply_text("❌ No pude leer el archivo de audio.")
         return
 
-    # Descargar el audio a un archivo temporal
     with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
         tmp_path = tmp.name
 
     await file.download_to_drive(tmp_path)
 
     try:
-        # Transcribir y extraer datos con Gemini
         datos = transcribir_y_extraer(tmp_path)
 
-        # Validar que tenga los campos mínimos
         if not datos.get("detalle") and not datos.get("monto"):
             await message.reply_text("❌ No pude identificar los datos del gasto. Intentá de nuevo mencionando el detalle, monto y medio de pago.")
             return
 
-        # Guardar en Google Sheets
         agregar_a_sheets(datos, fecha)
 
-        # Confirmar al usuario
         monto_str = f"${datos['monto']:,}" if datos.get('monto') else "no detectado"
         respuesta = (
             f"✅ *Gasto registrado correctamente*\n\n"
@@ -134,7 +122,6 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         os.unlink(tmp_path)
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Responde a mensajes de texto."""
     await update.message.reply_text(
         "👋 Hola! Mandame un *audio de voz* con tu gasto y lo registro automáticamente en tu planilla.\n\n"
         "Ejemplo: _\"Almuerzo en el trabajo, doscientos cincuenta mil pesos, pagué con débito\"_",
@@ -142,7 +129,15 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 def main():
-    app = Application.builder().token(TELEGRAM_TOKEN).build()
+    app = (
+        Application.builder()
+        .token(TELEGRAM_TOKEN)
+        .read_timeout(60)
+        .write_timeout(60)
+        .connect_timeout(60)
+        .pool_timeout(60)
+        .build()
+    )
     app.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, handle_audio))
     app.add_handler(MessageHandler(filters.TEXT, handle_text))
     logger.info("Bot iniciado...")
