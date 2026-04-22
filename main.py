@@ -47,11 +47,24 @@ Dado un texto, extraé estos campos y respondé ÚNICAMENTE con un JSON válido,
 {
   "detalle": "descripción del gasto",
   "monto": 0000,
-  "medio_de_pago": "efectivo/débito/crédito/transferencia/etc"
+  "medio_de_pago": "efectivo/débito/crédito/transferencia/etc",
+  "categoria": "categoría del gasto"
 }
+
 El monto debe ser un número sin símbolos ni texto.
 El medio de pago normalizalo a: efectivo, débito, crédito, transferencia, o el que mencione.
-Si no podés identificar algún campo, usá null."""
+Si no podés identificar algún campo, usá null.
+
+Para la categoría, elegí ÚNICAMENTE una de estas opciones según el detalle del gasto:
+- Salud: farmacia, médico, dentista, hospital, óptica, psicólogo, medicamentos
+- Comida: supermercado, verdulería, carnicería, restaurante, café, delivery, almuerzo, cena
+- Nafta: combustible, nafta, gasoil, YPF, Shell, Axion
+- Colegio: cuota escolar, útiles, libros escolares, uniforme, viaje escolar
+- Actividades: deporte, gimnasio, clases de música, teatro, natación, fútbol, actividades extracurriculares
+- Servicios: electricidad, gas, agua, internet, cable, teléfono, Netflix, Spotify, suscripciones
+- Tarjeta crédito: pago de tarjeta de crédito, resumen
+- Expensas: expensas, consorcio
+- Otros: cualquier gasto que no entre en las categorías anteriores"""
             },
             {
                 "role": "user",
@@ -69,16 +82,16 @@ def agregar_a_sheets(datos: dict, fecha: str):
     client = get_sheets_client()
     logger.info("Abriendo planilla...")
     sheet = client.open("Gastos").sheet1
-    logger.info("Verificando encabezados...")
 
     if sheet.cell(1, 1).value is None:
-        sheet.append_row(["Fecha", "Detalle", "Monto", "Medio de Pago"])
+        sheet.append_row(["Fecha", "Detalle", "Monto", "Medio de Pago", "Categoría"])
 
     fila = [
         fecha,
         datos.get("detalle", ""),
         datos.get("monto", ""),
-        datos.get("medio_de_pago", "")
+        datos.get("medio_de_pago", ""),
+        datos.get("categoria", "")
     ]
     logger.info(f"Agregando fila: {fila}")
     sheet.append_row(fila)
@@ -123,7 +136,8 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"📅 *Fecha:* {fecha}\n"
             f"📝 *Detalle:* {datos.get('detalle', 'no detectado')}\n"
             f"💰 *Monto:* {monto_str}\n"
-            f"💳 *Medio de pago:* {datos.get('medio_de_pago', 'no detectado')}"
+            f"💳 *Medio de pago:* {datos.get('medio_de_pago', 'no detectado')}\n"
+            f"🏷️ *Categoría:* {datos.get('categoria', 'no detectado')}"
         )
         await message.reply_text(respuesta, parse_mode="Markdown")
 
